@@ -25,6 +25,8 @@ public class LoanResponse {
     private int renewalCount;
     private int renewalLimit;
     private boolean canRenew;
+    /** True when a WAITLISTED request has a book- or subject-scoped SmartBridge link. */
+    private boolean bridgeAvailable;
     private String message;
 }
 

@@ -3,6 +3,7 @@ import {
   ArrowCounterClockwise as PhArrowCounterClockwise,
   ArrowLeft as PhArrowLeft,
   ArrowRight as PhArrowRight,
+  ArrowSquareOut as PhArrowSquareOut,
   ArrowsClockwise as PhArrowsClockwise,
   Bell as PhBell,
   Book as PhBook,
@@ -13,23 +14,27 @@ import {
   CaretRight as PhCaretRight,
   ChartBar as PhChartBar,
   CheckCircle as PhCheckCircle,
+  CloudSlash as PhCloudSlash,
   CircleNotch as PhCircleNotch,
   ClipboardText as PhClipboardText,
   Clock as PhClock,
   Compass as PhCompass,
   Crown as PhCrown,
   DownloadSimple as PhDownloadSimple,
+  FileText as PhFileText,
   Flask as PhFlask,
   FloppyDisk as PhFloppyDisk,
   Hourglass as PhHourglass,
   Info as PhInfo,
   List as PhList,
   ListNumbers as PhListNumbers,
+  LinkSimple as PhLinkSimple,
   MagnifyingGlass as PhMagnifyingGlass,
   MapPin as PhMapPin,
   MapTrifold as PhMapTrifold,
   Medal as PhMedal,
   Moon as PhMoon,
+  Notebook as PhNotebook,
   Package as PhPackage,
   PencilLine as PhPencilLine,
   PencilSimple as PhPencilSimple,
@@ -75,6 +80,7 @@ export const AlertCircle = icon(PhWarningCircle, 'AlertCircle');
 export const AlertTriangle = icon(PhWarning, 'AlertTriangle');
 export const ArrowLeft = icon(PhArrowLeft, 'ArrowLeft');
 export const ArrowRight = icon(PhArrowRight, 'ArrowRight');
+export const ArrowSquareOut = icon(PhArrowSquareOut, 'ArrowSquareOut');
 export const BadgeCheck = icon(PhSealCheck, 'BadgeCheck');
 export const Ban = icon(PhProhibit, 'Ban');
 export const BarChart3 = icon(PhChartBar, 'BarChart3');
@@ -83,6 +89,7 @@ export const BookMarked = icon(PhBookmarks, 'BookMarked');
 export const BookOpen = icon(PhBookOpen, 'BookOpen');
 export const BookX = icon(PhBook, 'BookX');
 export const CheckCircle2 = icon(PhCheckCircle, 'CheckCircle2');
+export const CloudSlash = icon(PhCloudSlash, 'CloudSlash');
 export const ChevronLeft = icon(PhCaretLeft, 'ChevronLeft');
 export const ChevronRight = icon(PhCaretRight, 'ChevronRight');
 export const CircleHelp = icon(PhQuestion, 'CircleHelp');
@@ -91,6 +98,7 @@ export const Clock3 = icon(PhClock, 'Clock3');
 export const Compass = icon(PhCompass, 'Compass');
 export const Crown = icon(PhCrown, 'Crown');
 export const Download = icon(PhDownloadSimple, 'Download');
+export const FileText = icon(PhFileText, 'FileText');
 export const FlaskConical = icon(PhFlask, 'FlaskConical');
 export const Hourglass = icon(PhHourglass, 'Hourglass');
 export const Inbox = icon(PhTray, 'Inbox');
@@ -100,6 +108,7 @@ export const LayoutGrid = icon(PhSquaresFour, 'LayoutGrid');
 export const Library = icon(PhBooks, 'Library');
 export const List = icon(PhList, 'List');
 export const ListOrdered = icon(PhListNumbers, 'ListOrdered');
+export const LinkSimple = icon(PhLinkSimple, 'LinkSimple');
 export const Loader2 = icon(PhCircleNotch, 'Loader2');
 export const LogOut = icon(PhSignOut, 'LogOut');
 export const Map = icon(PhMapTrifold, 'Map');
@@ -107,6 +116,7 @@ export const MapPin = icon(PhMapPin, 'MapPin');
 export const Medal = icon(PhMedal, 'Medal');
 export const Menu = icon(PhList, 'Menu');
 export const Moon = icon(PhMoon, 'Moon');
+export const Notebook = icon(PhNotebook, 'Notebook');
 export const Package = icon(PhPackage, 'Package');
 export const PackageCheck = icon(PhPackage, 'PackageCheck');
 export const PenLine = icon(PhPencilLine, 'PenLine');

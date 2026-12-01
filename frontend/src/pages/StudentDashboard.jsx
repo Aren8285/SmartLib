@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookMarked, Clock3, Compass, Sparkles, Star, Wallet } from '../components/icons';
+import { BookMarked, Clock3, Compass, LinkSimple, Sparkles, Star, Wallet } from '../components/icons';
 import { getRecommendations, requestLoan, studentDashboard } from '../api';
 import { useToast } from '../context/ToastContext';
 import { relativeTime, formatDateTime } from '../utils/format';
@@ -87,6 +87,7 @@ export default function StudentDashboard() {
         <StatCard label="Active loans" value={dash.activeLoans} icon={BookMarked} hint="Max 3 at a time" />
         <StatCard label="In queue" value={dash.waitlisted} icon={Clock3} tone="warning" hint="FIFO waitlist" />
         <StatCard label="Fines due" value={`₹${dash.pendingFinesAmount || 0}`} icon={Wallet} tone={dash.pendingFinesAmount > 0 ? 'danger' : 'success'} hint={dash.pendingFinesAmount > 0 ? 'Pay to keep borrowing' : 'Nothing outstanding'} />
+        <StatCard label="SmartBridge" value={dash.bridgeResourcesRead || 0} icon={LinkSimple} tone="accent" hint={`${dash.bridgePoints || 0} bonus points`} />
       </div>
 
       <div className="reports-grid">

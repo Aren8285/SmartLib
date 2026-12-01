@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, BarChart3, BookOpen, ClipboardList, Clock3, PenLine, Wallet,
+  AlertTriangle, BarChart3, BookOpen, ClipboardList, Clock3, LinkSimple, PenLine, Wallet,
 } from '../components/icons';
 import { librarianDashboard } from '../api';
 import { formatDateTime } from '../utils/format';
@@ -71,6 +71,7 @@ export default function LibrarianDashboard() {
         <StatCard label="Reflections" value={dash.pendingReflections} icon={PenLine} hint="Awaiting review" />
         <StatCard label="Pending fines" value={dash.pendingFines} icon={Wallet} tone={dash.pendingFines > 0 ? 'warning' : 'success'} hint="To collect" />
         <StatCard label="Collection" value={dash.totalBooks} icon={BookOpen} hint={`${dash.totalCopies} copies`} />
+        <StatCard label="Bridge gaps" value={dash.waitlistedBooksWithoutResource || 0} icon={LinkSimple} tone={(dash.waitlistedBooksWithoutResource || 0) > 0 ? 'warning' : 'success'} hint="Waitlisted books with no free link" />
       </div>
 
       <div className="reports-grid">

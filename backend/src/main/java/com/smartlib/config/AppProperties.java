@@ -25,6 +25,7 @@ public class AppProperties {
     // Iteration 4
     private boolean seedDemo = true;
     private int notificationRetentionDays = 90;
+    private Bridge bridge = new Bridge();
     private Jwt jwt = new Jwt();
     private Scheduler scheduler = new Scheduler();
     private Cors cors = new Cors();
@@ -53,5 +54,15 @@ public class AppProperties {
     public static class RateLimit {
         private boolean enabled = true;
         private int attemptsPerMinute = 10;
+    }
+
+    @Data
+    public static class Bridge {
+        private int pointsPerResource = 2;
+        private int maxPointsPerDay = 6;
+        private boolean openlibraryEnabled = true;
+        private String openlibraryBaseUrl = "https://openlibrary.org";
+        private int openlibraryTimeoutMs = 4000;
+        private int maxResourcesShown = 6;
     }
 }

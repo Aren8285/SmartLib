@@ -18,10 +18,31 @@ These features were added during Iterations 2–4 and are now part of the final 
 - **Personalised recommendations** and **in-app notifications** including one-shot pickup/due reminders.
 - **Book/copy management**, damaged-copy repair and lost-copy handling.
 - **Visual shelf map**, shelf CRUD/capacity rules and a librarian reports suite with CSV export.
+- **SmartBridge**, a librarian-curated bridge to legal free reading for unavailable physical books,
+  including a student “Read while you wait” panel, bonus points, notifications, stats and an optional
+  Open Library suggestion helper.
 - **Design system**, dark/light themes, accessibility work and responsive navigation.
 - **Operational hardening**: rate limiting, security headers, conditional updates, invariant checker/
   repair, startup catch-up, retention cleanup and production profiles.
 - **Production artifacts**: Dockerfiles, Compose, Render/Vercel guides and GitHub Actions CI.
+
+## SmartBridge (added after the proposal)
+
+- Resource links target a **book** or a **subject**, are limited to absolute `http`/`https` URLs and are
+  soft-deleted rather than removed. SmartLib never uploads, hosts or proxies files; only links to legal
+  free sources are stored.
+- Students see book-scoped links first, then subject links, then same-subject books with free copies.
+  Inactive links are invisible to students. Responses omit `addedBy`.
+- Mark-read awards 2 points once per student/resource, only while the student is WAITLISTED for the
+  related book or subject, capped at 6 points/day. A unique compound index plus an atomic increment makes
+  concurrent double-clicks safe; duplicates return **409 “Already marked as read.”**
+- Notifications reuse the existing `NotificationService`; joining a waitlist sends at most one
+  `BRIDGE_AVAILABLE` notification, and adding a resource later notifies each waiting student once for
+  that resource.
+- The Open Library helper is **librarian-only, read-only and optional**. It filters for readable/public
+  results, caches per book for 24 hours, sends `SmartLib/1.0 (university project)`, and fails safely with
+  “Suggestions are unavailable right now.” Tests mock the HTTP server and never call the real API.
+- The loan state machine, fine rules and ordinary loan-points rules are unchanged.
 
 ## Where the design differs
 

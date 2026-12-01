@@ -11,6 +11,7 @@ import {
   StatusBadge, Table, Tabs, Textarea, Tooltip,
 } from '../components/ui';
 import Countdown from '../components/Countdown';
+import ReadWhileYouWait from '../components/ReadWhileYouWait';
 
 const TABS = [
   { id: 'active', label: 'Active' },
@@ -86,6 +87,7 @@ export default function MyLoansPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [openReflection, setOpenReflection] = useState(null);
+  const [openBridge, setOpenBridge] = useState(null);
   const [busy, setBusy] = useState('');
   const [confirm, setConfirm] = useState(null);
   const size = 8;
@@ -107,7 +109,7 @@ export default function MyLoansPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const switchTab = (next) => { setTab(next); setPage(0); setOpenReflection(null); };
+  const switchTab = (next) => { setTab(next); setPage(0); setOpenReflection(null); setOpenBridge(null); };
 
   const doCancel = async () => {
     setBusy('cancel');
@@ -228,6 +230,15 @@ export default function MyLoansPage() {
                               {openReflection === loan.id ? 'Close' : 'Write reflection'}
                             </Button>
                           )}
+                          {loan.status === 'WAITLISTED' && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setOpenBridge(openBridge === loan.id ? null : loan.id)}
+                            >
+                              {openBridge === loan.id ? 'Hide reading' : 'Free reading'}
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -242,6 +253,13 @@ export default function MyLoansPage() {
                             onCancel={() => setOpenReflection(null)}
                             onDone={() => { setOpenReflection(null); load(); }}
                           />
+                        </td>
+                      </tr>
+                    )}
+                    {openBridge === loan.id && (
+                      <tr>
+                        <td colSpan={6} style={{ background: 'var(--surface-2)' }}>
+                          <ReadWhileYouWait bookId={loan.bookId} />
                         </td>
                       </tr>
                     )}

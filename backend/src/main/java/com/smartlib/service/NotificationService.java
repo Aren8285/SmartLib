@@ -27,6 +27,11 @@ public class NotificationService {
     private final UserRepository userRepository;
 
     public Notification create(String userId, NotificationType type, String title, String message, String relatedLoanId) {
+        return create(userId, type, title, message, relatedLoanId, null);
+    }
+
+    public Notification create(String userId, NotificationType type, String title, String message,
+                               String relatedLoanId, String relatedResourceId) {
         if (userId == null) {
             return null;
         }
@@ -38,7 +43,23 @@ public class NotificationService {
                 .read(false)
                 .createdAt(Instant.now())
                 .relatedLoanId(relatedLoanId)
+                .relatedResourceId(relatedResourceId)
                 .build());
+    }
+
+    /** One free-reading nudge when a queue entry or a curated resource makes a bridge available. */
+    public Notification createBridgeAvailable(String userId, String bookTitle,
+                                              String loanId, String resourceId) {
+        return create(userId, NotificationType.BRIDGE_AVAILABLE,
+                "Free reading while you wait",
+                "While you wait for \"" + bookTitle + "\", free reading material is available.",
+                loanId, resourceId);
+    }
+
+    public boolean hasBridgeNotificationForResource(String userId, String resourceId) {
+        return resourceId != null && notificationRepository
+                .existsByUserIdAndTypeAndRelatedResourceId(
+                        userId, NotificationType.BRIDGE_AVAILABLE, resourceId);
     }
 
     /** Fan-out to every active librarian (e.g. a new reflection awaits review). */

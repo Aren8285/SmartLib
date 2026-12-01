@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.Instant;
 
@@ -24,7 +25,8 @@ public class Book {
     private String author;
     private String subject;
 
-    /** Unique when present; sparse so books without an ISBN are still allowed. */
+    /** Unique when present; sparse and omitted when absent so bulk-seeded books stay valid. */
+    @Field(write = Field.Write.NON_NULL)
     @Indexed(unique = true, sparse = true)
     private String isbn;
 

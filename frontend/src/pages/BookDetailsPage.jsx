@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, MapPin } from '../components/icons';
 import { getBook, requestLoan } from '../api';
 import { useToast } from '../context/ToastContext';
+import ReadWhileYouWait from '../components/ReadWhileYouWait';
 import { coverMark, coverTone } from '../utils/bookDisplay';
 import {
   Alert, Badge, Button, Card, EmptyState, PageHeader, Skeleton, StatusBadge,
@@ -15,6 +16,7 @@ export default function BookDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bridgeAvailable, setBridgeAvailable] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -29,6 +31,7 @@ export default function BookDetailsPage() {
     try {
       const res = await requestLoan(book.id);
       toast.success(res.message || 'Request placed.');
+      setBridgeAvailable(Boolean(res.bridgeAvailable));
       load();
     } catch (e) {
       toast.error(e.message);
@@ -78,6 +81,12 @@ export default function BookDetailsPage() {
         )}
       />
 
+      {bridgeAvailable && (
+        <Alert tone="info" title="Free reading while you wait">
+          <a href="#read-while-you-wait">See free reading material</a> curated by your library.
+        </Alert>
+      )}
+
       <div className="reports-grid">
         <Card>
           <div className="book-detail">
@@ -119,6 +128,10 @@ export default function BookDetailsPage() {
           )}
         </Card>
       </div>
+
+      {book.availableCopies === 0 && (
+        <ReadWhileYouWait bookId={book.id} id="read-while-you-wait" />
+      )}
     </div>
   );
 }

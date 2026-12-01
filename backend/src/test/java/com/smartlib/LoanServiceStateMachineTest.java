@@ -9,6 +9,7 @@ import com.smartlib.exception.BusinessRuleException;
 import com.smartlib.model.*;
 import com.smartlib.repository.*;
 import com.smartlib.service.FineService;
+import com.smartlib.service.DigitalResourceService;
 import com.smartlib.service.LoanService;
 import com.smartlib.service.NotificationService;
 import com.smartlib.service.WaitlistService;
@@ -45,6 +46,7 @@ class LoanServiceStateMachineTest {
     private WaitlistService waitlistService;
     private FineService fineService;
     private NotificationService notificationService;
+    private DigitalResourceService digitalResourceService;
     private LoanService loanService;
 
     private User student;
@@ -66,11 +68,12 @@ class LoanServiceStateMachineTest {
         waitlistService = mock(WaitlistService.class);
         fineService = mock(FineService.class);
         notificationService = mock(NotificationService.class);
+        digitalResourceService = mock(DigitalResourceService.class);
         app = new AppProperties();
 
         loanService = new LoanService(loanRepository, userRepository, bookRepository, copyRepository,
                 waitlistRepository, fineRepository, reflectionRepository, mongoTemplate,
-                waitlistService, fineService, notificationService, app);
+                waitlistService, fineService, notificationService, digitalResourceService, app);
 
         // Every conditional update succeeds unless a test overrides it; this mirrors
         // the normal path where exactly one writer wins the status precondition.

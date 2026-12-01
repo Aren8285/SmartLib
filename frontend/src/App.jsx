@@ -27,6 +27,7 @@ import ShelvesPage from './pages/ShelvesPage';
 import WaitlistsPage from './pages/WaitlistsPage';
 import UsersPage from './pages/UsersPage';
 import LibrarianFinesPage from './pages/FinesPage';
+import LibrarianBridgePage from './pages/LibrarianBridgePage';
 import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
@@ -68,6 +69,7 @@ export default function App() {
                     <Route path="/librarian/fines" element={<LibrarianFinesPage />} />
                     <Route path="/librarian/waitlists" element={<WaitlistsPage />} />
                     <Route path="/librarian/users" element={<UsersPage />} />
+                    <Route path="/librarian/bridge" element={<LibrarianBridgePage />} />
                   </Route>
 
                   <Route path="/librarian" element={<Navigate to="/librarian/dashboard" replace />} />

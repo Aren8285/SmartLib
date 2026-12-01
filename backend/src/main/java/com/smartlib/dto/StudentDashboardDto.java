@@ -18,4 +18,6 @@ public class StudentDashboardDto {
     private List<ActionItem> actionsNeeded;
     private Map<String, Long> counts;
     private long unreadNotifications;
+    private long bridgeResourcesRead;
+    private int bridgePoints;
 }

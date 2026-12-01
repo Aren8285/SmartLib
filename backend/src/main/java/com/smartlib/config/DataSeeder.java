@@ -3,6 +3,7 @@ package com.smartlib.config;
 import com.smartlib.model.*;
 import com.smartlib.repository.BookRepository;
 import com.smartlib.repository.CopyRepository;
+import com.smartlib.repository.DigitalResourceRepository;
 import com.smartlib.repository.FineRepository;
 import com.smartlib.repository.LoanRepository;
 import com.smartlib.repository.ReflectionRepository;
@@ -16,6 +17,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -25,10 +30,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Demo data: 12 shelves in a 4x3 floor grid, 60 books across 6 subjects,
- * 6 students + 2 librarians, and enough historical loans to make every
- * dashboard and report meaningful on first run. Seeding is automatic in dev
- * and gated by APP_SEED_DEMO in production.
+ * Demo data: 12 shelves in a 4x3 floor grid, 300 books across 6 subjects,
+ * 300 SmartBridge links, 6 students + 2 librarians, and enough historical
+ * loans to make every dashboard and report meaningful on first run. Seeding
+ * is automatic in dev and gated by APP_SEED_DEMO in production.
  */
 @Slf4j
 @Component
@@ -37,6 +42,13 @@ import java.util.Map;
 public class DataSeeder implements CommandLineRunner {
 
     private static final String DEMO_PASSWORD = "Password123";
+    private static final int CURATED_BOOKS = 60;
+    private static final int OPEN_CATALOGUE_BOOKS = 240;
+    private static final int OPEN_CATALOGUE_LINKS = 288;
+    private static final int OPEN_SUBJECTS = 6;
+    private static final int OPEN_LINKS_PER_SUBJECT = OPEN_CATALOGUE_LINKS / OPEN_SUBJECTS;
+    private static final int OPEN_BOOKS_PER_SUBJECT = OPEN_CATALOGUE_BOOKS / OPEN_SUBJECTS;
+    private static final int HISTORY_SUBJECT_INDEX = 4;
 
     private final UserRepository userRepository;
     private final BookRepository bookRepository;
@@ -46,10 +58,12 @@ public class DataSeeder implements CommandLineRunner {
     private final ShelfRepository shelfRepository;
     private final FineRepository fineRepository;
     private final WaitlistRepository waitlistRepository;
+    private final DigitalResourceRepository digitalResourceRepository;
     private final PasswordEncoder passwordEncoder;
 
     private final Map<String, User> users = new LinkedHashMap<>();
     private final Map<String, Book> books = new LinkedHashMap<>();
+    private List<OpenBookSeed> openBookSeeds;
     private final Map<String, List<Shelf>> shelvesBySection = new HashMap<>();
     private final Map<String, Integer> shelfCursor = new HashMap<>();
 
@@ -70,6 +84,10 @@ public class DataSeeder implements CommandLineRunner {
             seedHistoricalActivity();
             seeded = true;
         }
+        if (digitalResourceRepository.count() == 0) {
+            seedDigitalResources();
+            seeded = true;
+        }
         log.info("Seed check complete.");
         if (seeded) {
             log.info("Demo accounts — students: aarav@smartlib.test, diya@smartlib.test, "
@@ -81,7 +99,7 @@ public class DataSeeder implements CommandLineRunner {
     // ─────────── shelves ───────────
 
     private void seedShelves() {
-        log.info("Seeding 12 shelves on a 4x3 floor grid...");
+        log.info("Seeding 12 shelves on a 4x3 floor grid (capacity 100 each)...");
         String[][] defs = {
                 {"A1", "Computer Science", "1", "1"},
                 {"A2", "Computer Science", "1", "2"},
@@ -102,7 +120,7 @@ public class DataSeeder implements CommandLineRunner {
                     .section(def[1])
                     .row(Integer.parseInt(def[2]))
                     .column(Integer.parseInt(def[3]))
-                    .capacity(12)
+                    .capacity(100)
                     .label(def[1] + " shelves")
                     .build());
         }
@@ -178,7 +196,7 @@ public class DataSeeder implements CommandLineRunner {
     // ─────────── books & copies ───────────
 
     private void seedBooksAndCopies() {
-        log.info("Seeding 60 books and their copies...");
+        log.info("Seeding {} books and their copies...", CURATED_BOOKS + OPEN_CATALOGUE_BOOKS);
         // Computer Science
         book("cs1", "Introduction to Algorithms", "Cormen, Leiserson, Rivest, Stein",
                 "Computer Science", "9780262046305", 2);
@@ -281,7 +299,16 @@ public class DataSeeder implements CommandLineRunner {
         book("eco9", "Intermediate Microeconomics", "Hal R. Varian", "Economics", "9780393689860", 2);
         book("eco10", "Development as Freedom", "Amartya Sen", "Economics", "9780385720274", 2);
 
-        log.info("Books and copies seeded.");
+        List<OpenBookSeed> catalogue = openBookSeeds();
+        for (int subject = 0; subject < OPEN_SUBJECTS; subject++) {
+            for (int j = 0; j < OPEN_BOOKS_PER_SUBJECT; j++) {
+                OpenBookSeed seed = catalogue.get(subject * OPEN_LINKS_PER_SUBJECT + j);
+                book("open" + (subject * OPEN_BOOKS_PER_SUBJECT + j + 1),
+                        seed.title(), seed.author(), seed.subject(), null, 1);
+            }
+        }
+        log.info("Books and copies seeded: {} curated + {} open catalogue titles.",
+                CURATED_BOOKS, OPEN_CATALOGUE_BOOKS);
     }
 
     private Book book(String key, String title, String author, String subject, String isbn, int copies) {
@@ -366,6 +393,9 @@ public class DataSeeder implements CommandLineRunner {
         openLoan(books.get("math1"), users.get("isha"), LoanStatus.OVERDUE, 21, -6);
         openLoan(books.get("cs6"), users.get("neha"), LoanStatus.OVERDUE, 25, -3);
         openLoan(books.get("math5"), users.get("rohan"), LoanStatus.ISSUED, 8, 6);
+        // A third unavailable title so the curation to-do list has a real gap.
+        openLoan(books.get("lit10"), users.get("rohan"), LoanStatus.ISSUED, 2, 12);
+        openLoan(books.get("his8"), users.get("neha"), LoanStatus.ISSUED, 3, 10);
 
         // Reserved copies waiting for pickup.
         readyLoan(books.get("phy3"), users.get("rohan"), 1, 30);
@@ -375,6 +405,8 @@ public class DataSeeder implements CommandLineRunner {
         waitlistedLoan(books.get("math3"), users.get("isha"), 3);
         waitlistedLoan(books.get("math3"), users.get("neha"), 2);
         waitlistedLoan(books.get("math5"), users.get("aarav"), 1);
+        // History has no subject-scoped bridge yet; this queue shows up in curation.
+        waitlistedLoan(books.get("his8"), users.get("kabir"), 1);
 
         // Historic fulfilled queue entries (wait-time report).
         fulfilledEntry(closedLoanOf(books.get("cs1"), users.get("aarav")), 6, 5);
@@ -383,6 +415,124 @@ public class DataSeeder implements CommandLineRunner {
 
         log.info("Historical activity seeded: loans in CLOSED, REFLECTION_PENDING, FINE_PENDING, "
                 + "ISSUED, OVERDUE, READY_FOR_PICKUP and WAITLISTED states.");
+    }
+
+    private void seedDigitalResources() {
+        log.info("Seeding SmartBridge digital resources...");
+        String librarianId = users.get("meera") != null
+                ? users.get("meera").getId()
+                : userRepository.findByEmail("meera@smartlib.test").map(User::getId).orElse(null);
+        Instant now = Instant.now();
+        digitalResource("Concrete Mathematics study notes",
+                "Open lecture notes and problem sets for the discrete-mathematics sequence.",
+                ResourceType.COURSE_NOTES, "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/",
+                "MIT OpenCourseWare", ResourceScope.BOOK, seededBook("Concrete Mathematics"), null,
+                librarianId, now, 14);
+        digitalResource("Discrete Mathematics: An Open Introduction",
+                "A free, openly licensed textbook covering logic, proofs, counting and graph theory.",
+                ResourceType.OPEN_ACCESS,
+                "https://open.umn.edu/opentextbooks/textbooks/discrete-mathematics-an-open-introduction",
+                "Open Textbook Library", ResourceScope.BOOK,
+                seededBook("Discrete Mathematics and Its Applications"), null, librarianId, now, 31);
+        digitalResource("Calculus Volume 1",
+                "OpenStax calculus textbook for first-year mathematics courses.",
+                ResourceType.LICENSED, "https://openstax.org/details/books/calculus-volume-1",
+                "OpenStax", ResourceScope.SUBJECT, null, "Mathematics", librarianId, now, 22);
+        digitalResource("Attention Is All You Need",
+                "The original transformer paper, useful background for modern AI courses.",
+                ResourceType.OPEN_ACCESS, "https://arxiv.org/abs/1706.03762",
+                "arXiv", ResourceScope.SUBJECT, null, "Computer Science", librarianId, now, 48);
+        digitalResource("MIT 6.006 Introduction to Algorithms",
+                "Lecture videos and notes on algorithm design and analysis.",
+                ResourceType.COURSE_NOTES,
+                "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/",
+                "MIT OpenCourseWare", ResourceScope.SUBJECT, null, "Computer Science",
+                librarianId, now, 27);
+        digitalResource("Open Data Structures",
+                "A free textbook covering arrays, lists, trees, heaps, graphs and hashing.",
+                ResourceType.LICENSED, "https://opendatastructures.org/",
+                "Open Data Structures", ResourceScope.SUBJECT, null, "Computer Science",
+                librarianId, now, 19);
+        digitalResource("College Physics 2e",
+                "OpenStax physics textbook with worked examples and concept questions.",
+                ResourceType.OPEN_ACCESS, "https://openstax.org/details/books/college-physics-2e",
+                "OpenStax", ResourceScope.SUBJECT, null, "Physics", librarianId, now, 16);
+        digitalResource("The Feynman Lectures on Physics, Volume I",
+                "Caltech's free online edition of the classic introductory physics lectures.",
+                ResourceType.COURSE_NOTES, "https://www.feynmanlectures.caltech.edu/I_01.html",
+                "Caltech", ResourceScope.SUBJECT, null, "Physics", librarianId, now, 12);
+        digitalResource("Pride and Prejudice",
+                "Project Gutenberg's public-domain edition of Jane Austen's novel.",
+                ResourceType.OPEN_ACCESS, "https://www.gutenberg.org/ebooks/1342",
+                "Project Gutenberg", ResourceScope.SUBJECT, null, "Literature", librarianId, now, 35);
+        digitalResource("The Great Gatsby",
+                "Project Gutenberg's public-domain edition of F. Scott Fitzgerald's novel.",
+                ResourceType.LICENSED, "https://www.gutenberg.org/ebooks/64317",
+                "Project Gutenberg", ResourceScope.SUBJECT, null, "Literature", librarianId, now, 9);
+        digitalResource("U.S. History",
+                "OpenStax's free United States history textbook.",
+                ResourceType.OPEN_ACCESS, "https://openstax.org/details/books/us-history",
+                "OpenStax", ResourceScope.BOOK, seededBook("A People's History of the United States"),
+                null, librarianId, now, 11);
+        digitalResource("Principles of Economics 3e",
+                "OpenStax's introductory economics textbook covering micro and macroeconomics.",
+                ResourceType.OPEN_ACCESS, "https://openstax.org/details/books/principles-economics-3e",
+                "OpenStax", ResourceScope.SUBJECT, null, "Economics", librarianId, now, 7);
+
+        List<OpenBookSeed> catalogue = openBookSeeds();
+        for (int i = 0; i < OPEN_CATALOGUE_LINKS; i++) {
+            OpenBookSeed seed = catalogue.get(i);
+            int subject = i / OPEN_LINKS_PER_SUBJECT;
+            int withinSubject = i % OPEN_LINKS_PER_SUBJECT;
+            boolean ownBook = withinSubject < OPEN_BOOKS_PER_SUBJECT;
+            // The first 40 entries per subject are the generated books' own public
+            // editions. The last 8 become subject-level reading lists, except for
+            // History where they stay book-scoped so the curation gap remains.
+            if (ownBook || subject == HISTORY_SUBJECT_INDEX) {
+                int targetEntry = subject * OPEN_LINKS_PER_SUBJECT
+                        + (withinSubject % OPEN_BOOKS_PER_SUBJECT);
+                digitalResource(seed.title(),
+                        "A free public edition available from Open Library.",
+                        ResourceType.OPEN_ACCESS, seed.url(), seed.source(), ResourceScope.BOOK,
+                        seededBook(catalogue.get(targetEntry).title()), null, librarianId, now,
+                        (i * 7) % 31);
+            } else {
+                digitalResource(seed.title(),
+                        "Public-domain reading selected for " + seed.subject() + ".",
+                        ResourceType.OPEN_ACCESS, seed.url(), seed.source(), ResourceScope.SUBJECT,
+                        null, seed.subject(), librarianId, now, (i * 11) % 47);
+            }
+        }
+        log.info("SmartBridge resources seeded: 12 curated + {} open catalogue links.",
+                OPEN_CATALOGUE_LINKS);
+    }
+
+    private void digitalResource(String title, String description, ResourceType type, String url,
+                                 String source, ResourceScope scope, Book book, String subject,
+                                 String addedBy, Instant createdAt, int clickCount) {
+        digitalResourceRepository.save(DigitalResource.builder()
+                .title(title)
+                .description(description)
+                .type(type)
+                .url(url)
+                .source(source)
+                .scope(scope)
+                .bookId(book == null ? null : book.getId())
+                .subject(subject)
+                .addedBy(addedBy)
+                .createdAt(createdAt.minus(clickCount, ChronoUnit.HOURS))
+                .active(true)
+                .clickCount(clickCount)
+                .build());
+    }
+
+    private Book seededBook(String title) {
+        return books.values().stream()
+                .filter(book -> title.equals(book.getTitle()))
+                .findFirst()
+                .orElseGet(() -> bookRepository.findAll().stream()
+                        .filter(book -> title.equals(book.getTitle()))
+                        .findFirst().orElse(null));
     }
 
     private Loan closedLoan(Book book, User student, int issuedDaysAgo, int returnedDaysAgo,
@@ -538,5 +688,42 @@ public class DataSeeder implements CommandLineRunner {
                         .condition("GOOD")
                         .shelfId(book.getShelfId())
                         .build()));
+    }
+
+    private List<OpenBookSeed> openBookSeeds() {
+        if (openBookSeeds != null) {
+            return openBookSeeds;
+        }
+        List<OpenBookSeed> entries = new ArrayList<>();
+        try (InputStream input = getClass().getClassLoader()
+                .getResourceAsStream("seed/open-books.tsv")) {
+            if (input == null) {
+                throw new IllegalStateException("Missing seed/open-books.tsv");
+            }
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    String[] parts = line.split("\\t", -1);
+                    if (parts.length == 5) {
+                        entries.add(new OpenBookSeed(parts[0], parts[1], parts[2], parts[3], parts[4]));
+                    }
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Could not read seed/open-books.tsv", e);
+        }
+        if (entries.size() < OPEN_CATALOGUE_LINKS) {
+            throw new IllegalStateException("seed/open-books.tsv needs at least "
+                    + OPEN_CATALOGUE_LINKS + " entries, found " + entries.size());
+        }
+        openBookSeeds = List.copyOf(entries);
+        return openBookSeeds;
+    }
+
+    private record OpenBookSeed(String title, String author, String subject, String url, String source) {
     }
 }

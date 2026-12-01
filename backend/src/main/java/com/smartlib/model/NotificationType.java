@@ -6,6 +6,7 @@ public enum NotificationType {
     PICKUP_REMINDER,
     ISSUED,
     RENEWED,
+    BRIDGE_AVAILABLE,
     DUE_REMINDER,
     OVERDUE,
     FINE_IMPOSED,

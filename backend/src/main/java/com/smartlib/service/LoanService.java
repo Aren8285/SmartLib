@@ -78,6 +78,7 @@ public class LoanService {
     private final WaitlistService waitlistService;
     private final FineService fineService;
     private final NotificationService notificationService;
+    private final DigitalResourceService digitalResourceService;
     private final AppProperties app;
 
     // ────────────────────────────── 1. REQUEST ──────────────────────────────
@@ -148,6 +149,8 @@ public class LoanService {
                 .build());
         waitlistService.join(book.getId(), student.getId(), loan.getId());
         LoanResponse response = toResponse(loan, book.getTitle(), student.getName());
+        response.setBridgeAvailable(digitalResourceService.notifyBridgeForWaitlistJoin(
+                book, student.getId(), loan.getId()));
         response.setMessage("You are #" + response.getQueuePosition() + " in the queue for this book.");
         return response;
     }

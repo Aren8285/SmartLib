@@ -30,4 +30,7 @@ public class Notification {
     private Instant createdAt;
     /** Nullable; links the notification to the loan it concerns. */
     private String relatedLoanId;
+
+    /** Nullable; links a SmartBridge notification to the resource that caused it. */
+    private String relatedResourceId;
 }

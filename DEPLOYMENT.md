@@ -55,7 +55,7 @@ The repository root is `smartlib/` (it contains `backend/` and `frontend/`). Do 
 Do **not** set `PORT`; Render injects it and the app uses `${PORT:8080}`.
 5. Deploy. Wait for `/actuator/health` to return `{"status":"UP"}`.
 6. Confirm the seed: log in as a demo librarian and call `GET /api/shelves` (12 shelves) and
-   `GET /api/books?size=1` (`totalItems: 30`).
+   `GET /api/books?size=1` (`totalItems: 300`).
 7. Change `APP_SEED_DEMO` to `false` and redeploy. The prod profile also defaults it to false; the
    explicit variable makes the intent clear. Existing data is never overwritten because seeding only
    runs when collections are empty.
@@ -118,7 +118,7 @@ The seed is idempotent (it checks collection counts). The recommended sequence:
 
 1. First backend deploy with `SPRING_PROFILES_ACTIVE=prod`, `APP_SEED_DEMO=true`.
 2. Wait for startup; check the Render logs for `Seed check complete` and `Demo accounts —`.
-3. Verify `GET /api/shelves` returns 12 and the catalogue returns 60 books.
+3. Verify `GET /api/shelves` returns 12 and the catalogue returns 300 books (353 copies).
 4. Set `APP_SEED_DEMO=false`, redeploy. Demo data remains; future restarts do not add data.
 5. Demo accounts (password `Password123`):
    - Students: `aarav@`, `diya@`, `kabir@`, `isha@`, `neha@`, `rohan@` `smartlib.test`
@@ -150,7 +150,7 @@ test ${#TOKEN} -gt 100 && echo "login ok"
 # 3. Catalogue page envelope
 curl -fsS -H "Authorization: Bearer $TOKEN" \
   "$API/api/books?page=0&size=3&sort=title" | jq '{totalItems,totalPages,first:.items[0].title}'
-# totalItems should be 30 on the seeded DB
+# totalItems should be 300 on the seeded DB
 
 # 4. Shelves and a shelf's books
 curl -fsS -H "Authorization: Bearer $TOKEN" "$API/api/shelves" | jq 'length'   # 12

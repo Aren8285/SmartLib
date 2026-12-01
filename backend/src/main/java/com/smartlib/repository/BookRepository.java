@@ -12,6 +12,10 @@ public interface BookRepository extends MongoRepository<Book, String> {
 
     List<Book> findByShelfIdOrderByTitleAsc(String shelfId);
 
+    List<Book> findBySubjectOrderByTitleAsc(String subject);
+
+    boolean existsBySubject(String subject);
+
     long countByShelfId(String shelfId);
 
     @Query("{ '$or': [ " +

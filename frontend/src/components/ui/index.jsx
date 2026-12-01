@@ -145,9 +145,9 @@ export function PageHeader({ eyebrow, title, subtitle, actions }) {
   );
 }
 
-export function Card({ title, subtitle, actions, children, className = '', as: Tag = 'section' }) {
+export function Card({ title, subtitle, actions, children, className = '', as: Tag = 'section', ...props }) {
   return (
-    <Tag className={`card ${className}`}>
+    <Tag className={`card ${className}`} {...props}>
       {(title || actions) && (
         <div className="card__head">
           <div>

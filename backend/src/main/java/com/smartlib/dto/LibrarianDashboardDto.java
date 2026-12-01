@@ -16,4 +16,5 @@ public class LibrarianDashboardDto {
     private long totalCopies;
     private Map<String, Long> copiesByStatus;
     private List<ActionItem> oldestActionsNeeded;
+    private long waitlistedBooksWithoutResource;
 }

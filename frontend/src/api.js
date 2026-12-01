@@ -118,6 +118,23 @@ export const payFine = (fineId) => request(`/fines/${fineId}/pay`, { method: 'PO
 // ── Waitlist ──
 export const getWaitlistForBook = (bookId) => request(`/waitlist/book/${bookId}`);
 
+// ── SmartBridge ──
+export const getBridgeForBook = (bookId) => request(`/bridge/for-book/${bookId}`);
+export const openBridgeResource = (id) => request(`/bridge/resources/${id}/open`, { method: 'POST' });
+export const markBridgeRead = (id) => request(`/bridge/resources/${id}/mark-read`, { method: 'POST' });
+export const getMyBridgeReads = () => request('/bridge/my-reads');
+export const getBridgeResources = ({ bookId = '', subject = '', type = '', page = 0, size = 20, includeInactive = false } = {}) =>
+  request(`/bridge/resources${query({ bookId, subject, type, page, size, includeInactive: includeInactive || undefined })}`);
+export const createBridgeResource = (body) =>
+  request('/bridge/resources', { method: 'POST', body: JSON.stringify(body) });
+export const updateBridgeResource = (id, body) =>
+  request(`/bridge/resources/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+export const deleteBridgeResource = (id) =>
+  request(`/bridge/resources/${id}`, { method: 'DELETE' });
+export const suggestBridgeResources = (bookId) =>
+  request(`/bridge/suggest${query({ bookId })}`);
+export const getBridgeStats = () => request('/bridge/stats');
+
 // ── Notifications ──
 export const getNotifications = () => request('/notifications');
 export const unreadCount = () => request('/notifications/unread-count');

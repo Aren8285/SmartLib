@@ -23,6 +23,9 @@ reports.
 - Request a copy (atomic reservation) or join the **FIFO waitlist**; pickup countdown turns red under 6 hours.
 - My loans with tabs, **one-click renewals** (two per loan, blocked when overdue or when another reader is
   waiting), reflection composer, cancel actions and confirm dialogs.
+- **SmartBridge** — a librarian-curated “Read while you wait” panel on unavailable books and waitlisted
+  loans, with legal free-reading links, bonus points for marking a resource read, and “available now”
+  alternatives.
 - My fines with late/damaged/lost breakdowns and simulated payment.
 - **Reading reflections** (+20 points when approved), skip option, review notes.
 - Personalised **recommendations**, in-app **notifications**, profile/preferred subjects.
@@ -39,6 +42,9 @@ reports.
   return **409**. Full shelves reject book assignment.
 - **Books & copies**: a searchable, filterable management catalogue with summary metrics, plus CRUD,
   shelf assignment, add copies, repair damaged copies and holder views.
+- **SmartBridge curation** (`/librarian/bridge`): add/edit/soft-delete legal links scoped to a book or
+  subject, filter the resource library, review click and read stats, work the curation to-do list, and use
+  an optional Open Library helper to find open-access candidates before saving.
 - Reflections review, waitlist inspection, user administration, fines audit.
 - **Quick find** for staff — search pages and the catalogue, and jump straight to a student's circulation
   history by name or email.
@@ -72,9 +78,10 @@ flowchart LR
     B[Browser<br/>React 18 + Vite] -->|JSON + Bearer JWT| API[Spring Boot REST API]
     B -->|static build| V[Vercel]
     API --> C[Controllers<br/>role-gated]
-    C --> S[Services<br/>loan state machine · waitlist · fines<br/>reflections · reports · shelves · invariants]
+    C --> S[Services<br/>loan state machine · waitlist · fines<br/>reflections · reports · shelves · invariants<br/>SmartBridge curation & points]
     S --> M[(MongoDB Atlas)]
     S --> N[In-app notifications]
+    S --> O[Open Library API<br/>optional suggestions]
     J[Scheduler<br/>pickup expiry · overdue · reminders<br/>daily invariants · weekly cleanup] --> S
     API --> H[Actuator<br/>GET /actuator/health]
     API --> R[Render / Docker]
@@ -238,13 +245,21 @@ All demo accounts use password **`Password123`**.
 | Librarians | `meera@smartlib.test`, `ravi@smartlib.test` |
 
 The dev seed creates:
-- **12 shelves** in a 4×3 grid across six sections, all 60 books assigned.
-- **60 books / 113 copies** across Computer Science, Mathematics, Physics, Literature, History, Economics.
+- **12 shelves** in a 4×3 grid across six sections, capacity 100 each, with all 300 books assigned.
+- **300 books / 353 copies** across Computer Science, Mathematics, Physics, Literature, History, Economics
+  (50 books per subject).
 - **6 students + 2 librarians** with points, preferred subjects and a believable history.
 - Loans in every meaningful state (ISSUED, OVERDUE, READY_FOR_PICKUP, WAITLISTED, REFLECTION_PENDING,
   FINE_PENDING, CLOSED), approved/pending reflections, paid/pending fines, and fulfilled waitlist entries.
 - Isha and Rohan intentionally have pending fines so "pending fines block requests" is demonstrable.
 - Aarav has a waitlist entry on *Concrete Mathematics*; Diya has a pending reflection.
+- **300 SmartBridge resources: 12 curated links + 288 real Open Library public editions.** The 240
+  generated catalogue books each have a book-scoped link; the remaining 48 links are extra subject or
+  book reading recommendations. Real sources include OpenStax, MIT OpenCourseWare, Project Gutenberg,
+  Open Textbook Library, Caltech, arXiv, Open Data Structures and Open Library. *Concrete Mathematics*
+  and *A People's History of the United States* have resources; *The Making of the English Working Class*
+  is unavailable, waitlisted and intentionally has none, so the librarian curation to-do list is
+  populated on a fresh seed.
 
 Students register through the UI/API; librarians can create additional staff accounts on Users.
 
@@ -259,7 +274,8 @@ Full request/response reference: **[API.md](API.md)**.
 - Books and loans return a page envelope:
   `{items, page, size, totalItems, totalPages}`.
 - Main resources: `/api/books`, `/api/shelves`, `/api/loans`, `/api/fines`, `/api/reflections`,
-  `/api/notifications`, `/api/recommendations`, `/api/dashboard/*`, `/api/leaderboard`, `/api/reports/*`.
+  `/api/notifications`, `/api/recommendations`, `/api/dashboard/*`, `/api/leaderboard`, `/api/reports/*`,
+  `/api/bridge/*`.
 - Reports accept optional `from`/`to` ISO dates (default last 30 days). CSV:
   `GET /api/reports/export?type=overdue|fines|popular|inventory`.
 - Dev-only (profile `dev`): `/api/dev/loans/{id}/set-due-date`, `/set-pickup-deadline`,
@@ -267,10 +283,60 @@ Full request/response reference: **[API.md](API.md)**.
 
 ---
 
-## 9. Tests
+## 9. SmartBridge
+
+SmartBridge gives a student a legal, free reading path when the physical copy they want is unavailable.
+Librarians curate a URL plus metadata for a **book** or a **subject**; students only ever see active,
+librarian-approved links. The student panel is rendered on an unavailable book detail page, inside each
+waitlisted loan card on `/my-loans`, and from the success message after joining a waitlist when
+`bridgeAvailable` is true. Available same-subject books fill the remaining slots as “Request this instead”
+alternatives.
+
+**Endpoints**
+
+| Role | Method & path | Purpose |
+|---|---|---|
+| Librarian | `POST /api/bridge/resources` | Create a link resource |
+| Librarian | `PUT /api/bridge/resources/{id}` | Edit a resource |
+| Librarian | `DELETE /api/bridge/resources/{id}` | Soft delete (`active=false`) |
+| Librarian | `GET /api/bridge/resources` | Paginated list; filters `bookId`, `subject`, `type`, `includeInactive` |
+| Librarian | `GET /api/bridge/suggest?bookId=` | Open Library candidates (never saved) |
+| Librarian | `GET /api/bridge/stats` | Type counts, top opens, covered books, curation to-do |
+| Student | `GET /api/bridge/for-book/{bookId}` | The capped feed for one book |
+| Student | `POST /api/bridge/resources/{id}/open` | Count a click and return the URL |
+| Student | `POST /api/bridge/resources/{id}/mark-read` | Award points once, while waitlisted |
+| Student | `GET /api/bridge/my-reads` | The student's SmartBridge reading history |
+
+**Configuration** (`application.properties`, all overridable as environment variables):
+
+| Property | Default | Meaning |
+|---|---|---|
+| `app.bridge.points-per-resource` | `2` | Points for the first mark-read of a resource |
+| `app.bridge.max-points-per-day` | `6` | Daily SmartBridge points cap per student |
+| `app.bridge.openlibrary-enabled` | `true` | Turns the librarian suggestion helper on/off |
+| `app.bridge.openlibrary-base-url` | `https://openlibrary.org` | Open Library base URL |
+| `app.bridge.openlibrary-timeout-ms` | `4000` | Suggestion request timeout |
+| `app.bridge.max-resources-shown` | `6` | Maximum items in a student bridge feed |
+
+**Rules and legal note.** Only absolute `http://` or `https://` links up to 500 characters are accepted;
+`javascript:`, `data:` and other schemes are rejected. Duplicate URLs for the same book/subject return
+`409`. BOOK resources require a real book and SUBJECT resources require a subject that exists in the
+catalogue. A student earns points once per resource, only while holding an active WAITLISTED loan for the
+related book or subject, with a unique index plus an atomic increment preventing double awards. Joining a
+waitlist for a book with a resource sends one `BRIDGE_AVAILABLE` notification; adding a resource later
+notifies waiting students once per resource. The Open Library helper is optional and fails safely with
+“Suggestions are unavailable right now” on timeout/error; tests mock it and never call the real API.
+
+**SmartLib stores links only.** This feature never uploads, hosts, scrapes or proxies copyrighted files.
+Librarians must link to sources that are legal and free to read; the UI repeats this note on the student
+panel and in the add/edit dialog.
+
+---
+
+## 10. Tests
 
 ```bash
-# Backend unit suite (95 tests)
+# Backend unit suite (115 tests)
 cd backend
 JAVA_HOME=/opt/homebrew/opt/openjdk@21 mvn test
 
@@ -278,7 +344,7 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 mvn test
 SMARTLIB_IT_URI="$MONGODB_URI" \
 JAVA_HOME=/opt/homebrew/opt/openjdk@21 mvn -Dtest=FullLifecycleIT test
 
-# Frontend (28 tests) + production build
+# Frontend (34 tests) + production build
 cd ../frontend
 npm test
 npm run build
@@ -290,13 +356,19 @@ conditional-update race losers, password-hash serialization, loan/waitlist/fine/
 self-service renewal rules, scheduler idempotency, recommendations and book/copy management.
 
 The frontend suite covers login validation, protected-route guards, status badge semantics, the countdown
-(including the <6h urgent state), and the books page loading/empty/error/data/card-table states.
+(including the <6h urgent state), the books page loading/empty/error/data/card-table states, SmartBridge
+panel states and mark-read button changes, and librarian URL validation.
+
+SmartBridge-specific backend coverage includes resource CRUD validation (schemes, duplicates, real
+book/subject scope), feed ordering/cap/inactive filtering, one-award mark-read plus 409/daily cap/
+concurrency, role gates, hidden `addedBy`, waitlist/resource notifications, and a mocked Open Library
+server for success, timeout, HTTP 500, malformed JSON, disabled helper and cache hits.
 
 CI: `.github/workflows/ci.yml` runs `mvn test`, `npm test` and `npm run build` on push/PR.
 
 ---
 
-## 10. Reports and shelf map notes
+## 11. Reports and shelf map notes
 
 - **Shelf capacity is measured in books**, not copies. `PATCH /api/books/{id}/shelf` validates the shelf
   exists and is not full; assigning also moves all copies to the same shelf.
@@ -310,7 +382,7 @@ CI: `.github/workflows/ci.yml` runs `mvn test`, `npm test` and `npm run build` o
 
 ---
 
-## 11. Design system & accessibility
+## 12. Design system & accessibility
 
 - A reading-room visual system: forest-green primary, brass accent and warm paper neutrals, with complete
   light/dark token sets and a persisted theme choice.
@@ -327,7 +399,7 @@ CI: `.github/workflows/ci.yml` runs `mvn test`, `npm test` and `npm run build` o
 
 ---
 
-## 12. Screenshots (placeholders)
+## 13. Screenshots (placeholders)
 
 Capture these during the demo and replace this list with images in `docs/screenshots/`:
 
@@ -343,18 +415,21 @@ Capture these during the demo and replace this list with images in `docs/screens
 
 ---
 
-## 13. Documentation
+## 14. Documentation
 
 - [API.md](API.md) — endpoint and schema reference
 - [DEPLOYMENT.md](DEPLOYMENT.md) — Atlas, Render, Vercel, CORS, seed and smoke tests
 - [DEMO_SCRIPT.md](DEMO_SCRIPT.md) — 10–12 minute evaluator walkthrough
+- [SMARTBRIDGE.md](SMARTBRIDGE.md) — two-minute SmartBridge demo script
 - [CHANGES_FROM_PROPOSAL.md](CHANGES_FROM_PROPOSAL.md) — honest differences from the original proposal
 
 ---
 
-## 14. Assumptions and known limitations
+## 15. Assumptions and known limitations
 
 - **In-app notifications only**; no email/SMS provider is wired.
+- **SmartBridge stores links only**; it does not host or mirror files. The Open Library helper is optional,
+  read-only and degrades to a friendly message when the external API is unavailable.
 - **Simulated payments**; no payment gateway. Fines are currency units displayed as ₹.
 - **No multi-branch libraries**; the shelf map models one floor with 4 rows × 3 columns.
 - **No transactions** on Atlas M0; ordered writes plus the invariant checker/repair routine are used.

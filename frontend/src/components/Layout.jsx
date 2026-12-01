@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BarChart3, BookOpen, BookMarked, ClipboardList, Compass, LayoutDashboard,
   Library, ListOrdered, LogOut, Map, Menu, Moon, Search, Star, Sun, Users, Wallet, X, PenLine,
+  LinkSimple,
 } from './icons';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -27,6 +28,7 @@ const LIBRARIAN_LINKS = [
   { to: '/librarian/reflections', label: 'Reflections', icon: PenLine },
   { to: '/librarian/fines', label: 'Fines', icon: Wallet },
   { to: '/librarian/waitlists', label: 'Waitlists', icon: ListOrdered },
+  { to: '/librarian/bridge', label: 'SmartBridge', icon: LinkSimple },
   { to: '/librarian/users', label: 'Users', icon: Users },
   { to: '/map', label: 'Map', icon: Compass },
 ];

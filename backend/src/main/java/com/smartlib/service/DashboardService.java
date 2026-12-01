@@ -14,6 +14,7 @@ import com.smartlib.repository.BookRepository;
 import com.smartlib.repository.FineRepository;
 import com.smartlib.repository.LoanRepository;
 import com.smartlib.repository.NotificationRepository;
+import com.smartlib.repository.ResourceReadRepository;
 import com.smartlib.repository.ReflectionRepository;
 import com.smartlib.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,8 @@ public class DashboardService {
     private final FineRepository fineRepository;
     private final ReflectionRepository reflectionRepository;
     private final NotificationRepository notificationRepository;
+    private final ResourceReadRepository resourceReadRepository;
+    private final DigitalResourceService digitalResourceService;
     private final LoanService loanService;
     private final BookService bookService;
     private final ReflectionService reflectionService;
@@ -90,6 +93,9 @@ public class DashboardService {
         d.setCounts(counts);
 
         d.setUnreadNotifications(notificationRepository.countByUserIdAndReadFalse(studentId));
+        d.setBridgeResourcesRead(resourceReadRepository.countByStudentId(studentId));
+        d.setBridgePoints(resourceReadRepository.findByStudentIdOrderByReadDateDesc(studentId).stream()
+                .mapToInt(com.smartlib.model.ResourceRead::getPointsAwarded).sum());
         return d;
     }
 
@@ -115,6 +121,7 @@ public class DashboardService {
                 .forEach(loan -> items.add(ActionItem.of(loan.getId(), titleOf(loan.getBookId()),
                         loan.getStatus(), null, loan.getDueDate(), "Handle this overdue loan")));
         d.setOldestActionsNeeded(items);
+        d.setWaitlistedBooksWithoutResource(digitalResourceService.countWaitlistedBooksWithoutResource());
         return d;
     }
 

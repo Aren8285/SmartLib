@@ -10,6 +10,7 @@ import com.smartlib.model.LoanStatus;
 import com.smartlib.model.User;
 import com.smartlib.repository.*;
 import com.smartlib.service.FineService;
+import com.smartlib.service.DigitalResourceService;
 import com.smartlib.service.LoanService;
 import com.smartlib.service.NotificationService;
 import com.smartlib.service.WaitlistService;
@@ -46,6 +47,7 @@ class ConditionalActionRaceTest {
     private WaitlistService waitlistService;
     private FineService fineService;
     private NotificationService notificationService;
+    private DigitalResourceService digitalResourceService;
     private LoanService loanService;
 
     @BeforeEach
@@ -61,9 +63,11 @@ class ConditionalActionRaceTest {
         waitlistService = mock(WaitlistService.class);
         fineService = mock(FineService.class);
         notificationService = mock(NotificationService.class);
+        digitalResourceService = mock(DigitalResourceService.class);
         loanService = new LoanService(loanRepository, userRepository, bookRepository, copyRepository,
                 waitlistRepository, fineRepository, reflectionRepository, mongoTemplate,
-                waitlistService, fineService, notificationService, new AppProperties());
+                waitlistService, fineService, notificationService, digitalResourceService,
+                new AppProperties());
 
         when(userRepository.findById("student1")).thenReturn(Optional.of(
                 User.builder().id("student1").name("Aarav").role(com.smartlib.model.Role.STUDENT).build()));
