@@ -12,6 +12,11 @@ public interface WaitlistRepository extends MongoRepository<WaitlistEntry, Strin
 
     List<WaitlistEntry> findByBookIdAndStatusOrderByJoinedAtAsc(String bookId, WaitlistStatus status);
 
+    List<WaitlistEntry> findByBookIdOrderByJoinedAtAsc(String bookId);
+
+    Optional<WaitlistEntry> findFirstByStudentIdAndBookIdAndStatus(String studentId, String bookId,
+                                                                  WaitlistStatus status);
+
     long countByBookIdAndStatus(String bookId, WaitlistStatus status);
 
     long countByBookIdAndStatusAndJoinedAtLessThan(String bookId, WaitlistStatus status, Instant joinedAt);

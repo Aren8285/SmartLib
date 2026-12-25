@@ -151,7 +151,11 @@ public class LoanService {
         LoanResponse response = toResponse(loan, book.getTitle(), student.getName());
         response.setBridgeAvailable(digitalResourceService.notifyBridgeForWaitlistJoin(
                 book, student.getId(), loan.getId()));
-        response.setMessage("You are #" + response.getQueuePosition() + " in the queue for this book.");
+        String queueMessage = "You are #" + response.getQueuePosition() + " in the queue for this book";
+        if (response.getEstimatedWaitDays() != null) {
+            queueMessage += " (about " + response.getEstimatedWaitDays() + " day(s) estimated wait)";
+        }
+        response.setMessage(queueMessage + ".");
         return response;
     }
 
@@ -794,8 +798,15 @@ public class LoanService {
                 && waitlistService.countWaiting(loan.getBookId()) == 0);
 
         if (loan.getStatus() == LoanStatus.WAITLISTED) {
-            waitlistService.findEntryByLoan(loan.getId()).ifPresent(entry ->
-                    r.setQueuePosition(waitlistService.queuePosition(entry)));
+            waitlistService.findEntryByLoan(loan.getId()).ifPresent(entry -> {
+                r.setQueuePosition(waitlistService.queuePosition(entry));
+                com.smartlib.dto.QueueEstimateDto estimate = waitlistService.estimateForEntry(entry);
+                if (estimate != null) {
+                    r.setQueueAhead(estimate.getAheadCount());
+                    r.setEstimatedWaitDays(estimate.getEstimatedWaitDays());
+                    r.setEstimatedReadyAt(estimate.getEstimatedReadyAt());
+                }
+            });
         }
         if (loan.getStatus() == LoanStatus.OVERDUE && loan.getDueDate() != null) {
             long secondsLate = Duration.between(loan.getDueDate(), Instant.now()).getSeconds();

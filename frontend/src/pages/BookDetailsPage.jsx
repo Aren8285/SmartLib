@@ -1,13 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, MapPin } from '../components/icons';
-import { getBook, requestLoan } from '../api';
+import { getBook, getWaitlistEstimate, requestLoan } from '../api';
 import { useToast } from '../context/ToastContext';
 import ReadWhileYouWait from '../components/ReadWhileYouWait';
 import { coverMark, coverTone } from '../utils/bookDisplay';
 import {
   Alert, Badge, Button, Card, EmptyState, PageHeader, Skeleton, StatusBadge,
 } from '../components/ui';
+
+function waitPhrase(days) {
+  if (days == null) return 'wait time unknown (no usable copies yet)';
+  if (days <= 0) return 'expected ready soon';
+  return `about ${days} ${days === 1 ? 'day' : 'days'} estimated wait`;
+}
 
 export default function BookDetailsPage() {
   const { id } = useParams();
@@ -17,6 +23,7 @@ export default function BookDetailsPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [bridgeAvailable, setBridgeAvailable] = useState(false);
+  const [estimate, setEstimate] = useState(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -25,6 +32,18 @@ export default function BookDetailsPage() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (!book || book.waitlistSize <= 0) {
+      setEstimate(null);
+      return undefined;
+    }
+    let cancelled = false;
+    getWaitlistEstimate(book.id)
+      .then((data) => { if (!cancelled) setEstimate(data); })
+      .catch(() => { if (!cancelled) setEstimate(null); });
+    return () => { cancelled = true; };
+  }, [book]);
 
   const request = async () => {
     setBusy(true);
@@ -74,8 +93,14 @@ export default function BookDetailsPage() {
                 <MapPin size={15} /> Locate on map
               </Link>
             )}
-            <Button loading={busy} onClick={request}>
-              {book.availableCopies > 0 ? 'Request this book' : 'Join the waitlist'}
+            <Button
+              loading={busy}
+              onClick={request}
+              disabled={Boolean(estimate?.inQueue) && book.availableCopies === 0}
+            >
+              {estimate?.inQueue && book.availableCopies === 0
+                ? `In queue (#${estimate.position})`
+                : book.availableCopies > 0 ? 'Request this book' : 'Join the waitlist'}
             </Button>
           </>
         )}
@@ -102,7 +127,20 @@ export default function BookDetailsPage() {
                   ? `${book.availableCopies} of ${book.totalCopies} copies are available right now.`
                   : 'Every copy is currently with a reader. Join the queue and you will be notified when one is free.'}
               </p>
-              {book.waitlistSize > 0 && <Badge tone="warning">{book.waitlistSize} students waiting</Badge>}
+              {book.waitlistSize > 0 && (
+                <div className="queue-estimate" title={estimate?.basis || ''}>
+                  <Badge tone="warning">
+                    {book.waitlistSize} {book.waitlistSize === 1 ? 'student' : 'students'} waiting
+                  </Badge>
+                  {estimate && (
+                    <span className="cell-detail">
+                      {estimate.inQueue
+                        ? `You are #${estimate.position} in the queue · ${estimate.aheadCount} ahead of you · ${waitPhrase(estimate.estimatedWaitDays)}`
+                        : `${estimate.aheadCount} in queue ahead of a new request · ${waitPhrase(estimate.estimatedWaitDays)}`}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           <dl className="meta-list">
@@ -111,7 +149,17 @@ export default function BookDetailsPage() {
             <div><dt>Shelf</dt><dd>{book.shelfCode || 'Unassigned'}</dd></div>
             <div><dt>Section</dt><dd>{book.shelfSection || '—'}</dd></div>
             <div><dt>Copies</dt><dd>{book.availableCopies} available / {book.totalCopies} total</dd></div>
-            <div><dt>Queue</dt><dd>{book.waitlistSize || 0} waiting</dd></div>
+            <div>
+              <dt>Queue</dt>
+              <dd>
+                {book.waitlistSize || 0} waiting
+                {estimate?.estimatedWaitDays != null
+                  ? (estimate.estimatedWaitDays <= 0
+                    ? ' · ready soon'
+                    : ` · ~${estimate.estimatedWaitDays} ${estimate.estimatedWaitDays === 1 ? 'day' : 'days'} estimated wait`)
+                  : ''}
+              </dd>
+            </div>
           </dl>
         </Card>
 

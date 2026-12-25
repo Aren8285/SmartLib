@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 
 import java.time.Instant;
@@ -16,6 +17,8 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 @Document(collection = "users")
+@CompoundIndex(name = "user_role_points_name_idx",
+        def = "{'role': 1, 'points': -1, 'name': 1}")
 public class User {
 
     @Id

@@ -268,3 +268,53 @@ endpoints are not exposed.
   `Referrer-Policy: no-referrer`, HSTS, permissions policy.
 - CORS origins come from `APP_CORS_ALLOWED_ORIGIN` (comma-separated), never a hard-coded production URL.
 - Global exception handling returns readable 400/401/403/404/409/429 responses without stack traces.
+
+---
+
+## 9. Wait estimate, reward store, system health and waitlist filters
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/api/waitlist/estimate/{bookId}` | authenticated | Anonymous wait estimate: `{bookId, inQueue, position, aheadCount, queueLength, copies, availableCopies, holdDays, sampleSize, estimatedWaitDays, estimatedReadyAt, basis}`. `estimatedWaitDays`/`estimatedReadyAt` are `null` when the book has no usable copies. No other student's details are returned. |
+| GET | `/api/waitlist/book/{bookId}?q=&status=&from=&to=` | LIBRARIAN | Filtered queue. `status` is `WAITING` (default), `FULFILLED`, `REMOVED` or `ALL`; `from`/`to` are ISO date-times on `joinedAt`; `q` matches the student name. `position` always refers to the full waiting queue (0 for non-WAITING rows). |
+| GET | `/api/rewards` | authenticated | `{balance, items:[{code, name, description, costPoints, category, fulfillment}]}`. |
+| POST | `/api/rewards/redeem` | STUDENT | Body `{rewardCode, requestId}`. Deducts points atomically; `requestId` is an 8–64 char idempotency key. Returns `{redemption, balance, replayed}`. **409** when the balance is too low or the reward is unknown. Retrying with the same `requestId` returns the original redemption with `replayed: true` and never charges twice. |
+| GET | `/api/rewards/redemptions` | authenticated | The caller's redemptions, newest first. |
+| GET | `/api/system/health` | LIBRARIAN | Health checkup: `{status, checkedAt, uptimeSeconds, javaVersion, osName, database, memory, runtime, invariants, maintenance, integrations, indexes, configuration, optimizations, algorithms}`. `status` is `UP`, `DEGRADED` (invariant violations) or `DOWN` (database unreachable). |
+
+### Reward catalogue
+
+| Code | Reward | Cost | Fulfilment |
+|---|---|---|---|
+| `BOOKMARK_SET` | SmartLib bookmark set | 25 pts | Library desk |
+| `NOTEBOOK` | SmartLib notebook | 60 pts | Library desk |
+| `TOTE_BAG` | SmartLib canvas tote | 100 pts | Library desk |
+| `MUG` | Reading room mug | 120 pts | Library desk |
+| `CAFE_GIFT_50` | Campus café gift card (₹50) | 150 pts | Digital voucher |
+| `BOOKSTORE_GIFT_100` | Campus bookstore gift card (₹100) | 300 pts | Digital voucher |
+
+### Wait-time estimate algorithm
+
+`estimatedWaitDays = ceil(position / usableCopies) × averageCompletedWaitDays`, where
+`usableCopies` excludes LOST and DAMAGED copies, and `averageCompletedWaitDays` is measured from
+FULFILLED waitlist entries for the book (`fulfilledAt − joinedAt`). With no history yet, the standard
+`app.loan-days` (14 days) is used. A student who is not in the queue is treated as position
+`queueLength + 1`; a book with an available copy and an empty queue returns 0 days. A book with zero
+usable copies returns an unknown wait (`null`).
+
+### Reward safeguards
+
+1. Balance check and deduction are one atomic conditional write (`_id + role + points >= cost`, `$inc -cost`).
+2. The client sends a fresh `requestId` per redemption and reuses it on Retry after a network error; the unique index on `redemptions.requestId` makes replay return the original result.
+3. If saving the redemption fails, points are refunded with a compensating `$inc +cost`.
+4. The UI asks twice before calling the API and disables actions while the request is running.
+
+### Database indexes
+
+- `users`: `user_role_points_name_idx (role, points desc, name)`, `email` unique
+- `waitlist`: `waitlist_book_status_joined_idx`, `waitlist_student_book_status_idx`, `loanId`
+- `loans`: `loan_student_status_idx`, `loan_status_pickup_idx`, `loan_status_due_idx`, `loan_status_issue_idx`, `loan_copy_status_idx`, `loan_book_status_idx`
+- `books`: `subject`, `isbn` unique sparse, `shelfId`
+- `copies`: `copy_book_status_idx`
+- `notifications`: `notification_user_read_created_idx`, `notification_user_type_resource_idx`
+- `redemptions`: `requestId` unique, `redemption_user_created_idx`

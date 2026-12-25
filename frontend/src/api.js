@@ -116,7 +116,18 @@ export const getFinesByStatus = (status) => request(status === 'ALL' ? '/fines' 
 export const payFine = (fineId) => request(`/fines/${fineId}/pay`, { method: 'POST' });
 
 // ── Waitlist ──
-export const getWaitlistForBook = (bookId) => request(`/waitlist/book/${bookId}`);
+export const getWaitlistForBook = (bookId, { q = '', status = '', from = '', to = '' } = {}) =>
+  request(`/waitlist/book/${bookId}${query({ q, status, from, to })}`);
+export const getWaitlistEstimate = (bookId) => request(`/waitlist/estimate/${bookId}`);
+
+// ── Reward store ──
+export const getRewardStore = () => request('/rewards');
+export const redeemReward = (body) =>
+  request('/rewards/redeem', { method: 'POST', body: JSON.stringify(body) });
+export const getMyRedemptions = () => request('/rewards/redemptions');
+
+// ── System health (librarian) ──
+export const getSystemHealth = () => request('/system/health');
 
 // ── SmartBridge ──
 export const getBridgeForBook = (bookId) => request(`/bridge/for-book/${bookId}`);

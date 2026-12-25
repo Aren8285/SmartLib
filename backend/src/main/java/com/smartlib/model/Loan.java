@@ -19,6 +19,8 @@ import java.time.Instant;
 @CompoundIndex(name = "loan_status_pickup_idx", def = "{'status': 1, 'pickupDeadline': 1}")
 @CompoundIndex(name = "loan_status_due_idx", def = "{'status': 1, 'dueDate': 1}")
 @CompoundIndex(name = "loan_status_issue_idx", def = "{'status': 1, 'issueDate': 1}")
+@CompoundIndex(name = "loan_copy_status_idx", def = "{'copyId': 1, 'status': 1}")
+@CompoundIndex(name = "loan_book_status_idx", def = "{'bookId': 1, 'status': 1}")
 public class Loan {
 
     @Id

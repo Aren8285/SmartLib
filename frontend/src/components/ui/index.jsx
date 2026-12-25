@@ -273,7 +273,7 @@ export function Spinner({ label = 'Loading…', size = 20 }) {
 }
 
 export function Alert({ tone = 'info', title, children, action }) {
-  const Icon = tone === 'error' ? AlertCircle : tone === 'warning' ? AlertTriangle : Info;
+  const Icon = tone === 'error' ? AlertCircle : tone === 'warning' ? AlertTriangle : tone === 'success' ? CheckCircle2 : Info;
   return (
     <div className={`alert alert--${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
       <Icon size={18} className="alert__icon" aria-hidden="true" />
@@ -308,9 +308,16 @@ export function Tabs({ tabs, active, onChange, ariaLabel = 'Sections' }) {
 }
 
 /* ───────────────────────────── Modal / Confirm ───────────────────────────── */
+const MODAL_STACK = [];
+
 export function Modal({ open, onClose, title, description, children, footer, size = 'md' }) {
   const panelRef = useRef(null);
   const restoreFocus = useRef(null);
+  const token = useId();
+  const titleId = `${token}-title`;
+  const descId = `${token}-desc`;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -321,10 +328,15 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       : [];
     focusables()[0]?.focus();
 
+    MODAL_STACK.push(token);
+
     const onKeyDown = (event) => {
+      // Only the top-most dialog handles keys, so stacked dialogs do not close together.
+      if (MODAL_STACK[MODAL_STACK.length - 1] !== token) return;
       if (event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
       if (event.key !== 'Tab') return;
       const nodes = focusables();
@@ -337,6 +349,9 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       } else if (!event.shiftKey && document.activeElement === last) {
         event.preventDefault();
         first.focus();
+      } else if (panel && !panel.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -344,29 +359,32 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      const index = MODAL_STACK.indexOf(token);
+      if (index !== -1) MODAL_STACK.splice(index, 1);
       document.body.style.overflow = previousOverflow;
       restoreFocus.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open, token]);
 
   if (!open) return null;
 
   return createPortal(
-    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onCloseRef.current(); }}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descId : undefined}
         className={`modal modal--${size}`}
       >
         <div className="modal__head">
           <div>
-            <h2 id="modal-title">{title}</h2>
-            {description && <p>{description}</p>}
+            <h2 id={titleId}>{title}</h2>
+            {description && <p id={descId}>{description}</p>}
           </div>
           <button type="button" className="icon-btn" aria-label="Close dialog" onClick={onClose}>
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
         <div className="modal__body">{children}</div>

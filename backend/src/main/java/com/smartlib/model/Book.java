@@ -23,6 +23,7 @@ public class Book {
 
     private String title;
     private String author;
+    @Indexed
     private String subject;
 
     /** Unique when present; sparse and omitted when absent so bulk-seeded books stay valid. */

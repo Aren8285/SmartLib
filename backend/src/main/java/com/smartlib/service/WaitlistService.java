@@ -1,6 +1,7 @@
 package com.smartlib.service;
 
 import com.smartlib.config.AppProperties;
+import com.smartlib.dto.QueueEstimateDto;
 import com.smartlib.model.*;
 import com.smartlib.repository.BookRepository;
 import com.smartlib.repository.CopyRepository;
@@ -17,6 +18,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -67,6 +69,110 @@ public class WaitlistService {
 
     public Optional<WaitlistEntry> findEntryByLoan(String loanId) {
         return waitlistRepository.findByLoanId(loanId);
+    }
+
+    /** Full ordered queue for a book (all statuses), used by the filtered librarian view. */
+    public List<WaitlistEntry> allForBook(String bookId) {
+        return waitlistRepository.findByBookIdOrderByJoinedAtAsc(bookId);
+    }
+
+    // ─────────── wait-time estimate (anonymous: counts and times only) ───────────
+
+    /** Estimate for a student who may or may not already be waiting for this book. */
+    public QueueEstimateDto estimateForStudent(String bookId, String studentId) {
+        Optional<WaitlistEntry> entry = waitlistRepository
+                .findFirstByStudentIdAndBookIdAndStatus(studentId, bookId, WaitlistStatus.WAITING);
+        long queueLength = countWaiting(bookId);
+        Integer position = entry.map(this::queuePosition).orElse(null);
+        int ahead = entry.isPresent() ? position - 1 : (int) queueLength;
+        return buildEstimate(bookId, entry.isPresent(), position, ahead, queueLength);
+    }
+
+    /** Estimate for an existing WAITING entry (used to enrich WAITLISTED loans). */
+    public QueueEstimateDto estimateForEntry(WaitlistEntry entry) {
+        int position = queuePosition(entry);
+        long queueLength = countWaiting(entry.getBookId());
+        return buildEstimate(entry.getBookId(), true, position, position - 1, queueLength);
+    }
+
+    /**
+     * Wave-based estimate: the queue is served in waves of one copy per usable
+     * copy. Estimated wait = ceil(position / usable copies) x average wait per
+     * wave, where the wave time is the measured average completed wait for this
+     * book, or the standard loan period when there is no history yet.
+     *
+     * <p>Only anonymous counts are used; no other student's identity is read.</p>
+     */
+    private QueueEstimateDto buildEstimate(String bookId, boolean inQueue, Integer position,
+                                           int aheadCount, long queueLength) {
+        List<Copy> copies = copyRepository.findByBookId(bookId);
+        long usableCopies = copies.stream()
+                .filter(c -> c.getStatus() != CopyStatus.LOST && c.getStatus() != CopyStatus.DAMAGED)
+                .count();
+        long available = copies.stream()
+                .filter(c -> c.getStatus() == CopyStatus.AVAILABLE)
+                .count();
+        int throughput = (int) Math.max(1, usableCopies);
+
+        List<WaitlistEntry> fulfilled = waitlistRepository
+                .findByBookIdAndStatusOrderByJoinedAtAsc(bookId, WaitlistStatus.FULFILLED);
+        double totalHours = 0;
+        int samples = 0;
+        for (WaitlistEntry f : fulfilled) {
+            if (f.getJoinedAt() == null || f.getFulfilledAt() == null) {
+                continue;
+            }
+            long minutes = Duration.between(f.getJoinedAt(), f.getFulfilledAt()).toMinutes();
+            if (minutes < 0) {
+                continue;
+            }
+            totalHours += minutes / 60.0;
+            samples++;
+        }
+
+        double holdDays = samples > 0 ? (totalHours / samples) / 24.0 : app.getLoanDays();
+        Double roundedDays = null;
+        String basis;
+        if (usableCopies == 0) {
+            // Nothing can circulate, so any number would be misleading.
+            basis = "No usable copies are in circulation yet, so the wait time cannot be estimated.";
+        } else {
+            double estimatedDays;
+            if (!inQueue && queueLength == 0 && available > 0) {
+                estimatedDays = 0;
+                basis = "A copy is available now.";
+            } else {
+                if (samples > 0) {
+                    basis = "Based on the average wait of " + samples
+                            + " completed request(s) for this book.";
+                } else {
+                    holdDays = app.getLoanDays();
+                    basis = "Based on the standard " + app.getLoanDays()
+                            + "-day loan period (no completed requests for this book yet).";
+                }
+                int effectivePosition = inQueue && position != null
+                        ? position : (int) queueLength + 1;
+                int waves = (int) Math.ceil(effectivePosition / (double) throughput);
+                estimatedDays = waves * holdDays;
+            }
+            roundedDays = Math.round(estimatedDays * 10.0) / 10.0;
+        }
+
+        QueueEstimateDto dto = new QueueEstimateDto();
+        dto.setBookId(bookId);
+        dto.setInQueue(inQueue);
+        dto.setPosition(position);
+        dto.setAheadCount(Math.max(0, aheadCount));
+        dto.setQueueLength(queueLength);
+        dto.setCopies(usableCopies);
+        dto.setAvailableCopies(available);
+        dto.setHoldDays(Math.round(holdDays * 10.0) / 10.0);
+        dto.setSampleSize(samples);
+        dto.setEstimatedWaitDays(roundedDays);
+        dto.setEstimatedReadyAt(roundedDays == null ? null
+                : Instant.now().plusMillis(Math.round(roundedDays * 86_400_000L)));
+        dto.setBasis(basis);
+        return dto;
     }
 
     public void cancelByLoanId(String loanId) {

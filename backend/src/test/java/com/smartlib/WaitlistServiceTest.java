@@ -1,6 +1,7 @@
 package com.smartlib;
 
 import com.smartlib.config.AppProperties;
+import com.smartlib.dto.QueueEstimateDto;
 import com.smartlib.model.*;
 import com.smartlib.repository.BookRepository;
 import com.smartlib.repository.CopyRepository;
@@ -17,6 +18,8 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -122,6 +125,72 @@ class WaitlistServiceTest {
         int position = waitlistService.queuePosition(entry);
 
         assertThat(position).isEqualTo(3);
+    }
+
+    @Test
+    void estimateForStudent_usesWavesOfUsableCopiesAndLoanDays() {
+        when(waitlistRepository.findFirstByStudentIdAndBookIdAndStatus(
+                "s-new", "book1", WaitlistStatus.WAITING)).thenReturn(Optional.empty());
+        when(waitlistRepository.countByBookIdAndStatus("book1", WaitlistStatus.WAITING)).thenReturn(2L);
+        when(copyRepository.findByBookId("book1")).thenReturn(List.of(
+                Copy.builder().id("c1").bookId("book1").status(CopyStatus.ISSUED).build(),
+                Copy.builder().id("c2").bookId("book1").status(CopyStatus.AVAILABLE).build(),
+                Copy.builder().id("c3").bookId("book1").status(CopyStatus.LOST).build()));
+        when(waitlistRepository.findByBookIdAndStatusOrderByJoinedAtAsc("book1", WaitlistStatus.FULFILLED))
+                .thenReturn(List.of());
+
+        QueueEstimateDto estimate = waitlistService.estimateForStudent("book1", "s-new");
+
+        assertThat(estimate.isInQueue()).isFalse();
+        assertThat(estimate.getAheadCount()).isEqualTo(2);
+        assertThat(estimate.getCopies()).isEqualTo(2);
+        // Position 3 with 2 usable copies = 2 waves x 14-day loan period = 28 days.
+        assertThat(estimate.getEstimatedWaitDays()).isEqualTo(28.0);
+        assertThat(estimate.getSampleSize()).isZero();
+    }
+
+    @Test
+    void estimateForEntry_usesMeasuredAverageWaitWhenHistoryExists() {
+        Instant joined = Instant.now().minus(3, ChronoUnit.HOURS);
+        WaitlistEntry entry = waitingEntry("entry2", "loan2", joined);
+        when(waitlistRepository.countByBookIdAndStatusAndJoinedAtLessThan(
+                "book1", WaitlistStatus.WAITING, joined)).thenReturn(1L);
+        when(waitlistRepository.countByBookIdAndStatus("book1", WaitlistStatus.WAITING)).thenReturn(2L);
+        when(copyRepository.findByBookId("book1")).thenReturn(List.of(
+                Copy.builder().id("c1").bookId("book1").status(CopyStatus.ISSUED).build()));
+        when(waitlistRepository.findByBookIdAndStatusOrderByJoinedAtAsc("book1", WaitlistStatus.FULFILLED))
+                .thenReturn(List.of(WaitlistEntry.builder().id("old").bookId("book1")
+                        .studentId("s-old").joinedAt(Instant.now().minus(24, ChronoUnit.HOURS))
+                        .fulfilledAt(Instant.now())
+                        .status(WaitlistStatus.FULFILLED).build()));
+
+        QueueEstimateDto estimate = waitlistService.estimateForEntry(entry);
+
+        assertThat(estimate.isInQueue()).isTrue();
+        assertThat(estimate.getPosition()).isEqualTo(2);
+        assertThat(estimate.getAheadCount()).isEqualTo(1);
+        assertThat(estimate.getSampleSize()).isEqualTo(1);
+        // Position 2 with 1 copy = 2 waves x 1-day measured average = 2 days.
+        assertThat(estimate.getEstimatedWaitDays()).isEqualTo(2.0);
+        assertThat(estimate.getBasis()).contains("average wait");
+    }
+
+    @Test
+    void estimateForStudent_zeroUsableCopies_returnsUnknownWait() {
+        when(waitlistRepository.findFirstByStudentIdAndBookIdAndStatus(
+                "s-new", "book1", WaitlistStatus.WAITING)).thenReturn(Optional.empty());
+        when(waitlistRepository.countByBookIdAndStatus("book1", WaitlistStatus.WAITING)).thenReturn(2L);
+        when(copyRepository.findByBookId("book1")).thenReturn(List.of(
+                Copy.builder().id("c1").bookId("book1").status(CopyStatus.LOST).build()));
+        when(waitlistRepository.findByBookIdAndStatusOrderByJoinedAtAsc("book1", WaitlistStatus.FULFILLED))
+                .thenReturn(List.of());
+
+        QueueEstimateDto estimate = waitlistService.estimateForStudent("book1", "s-new");
+
+        assertThat(estimate.getEstimatedWaitDays()).isNull();
+        assertThat(estimate.getEstimatedReadyAt()).isNull();
+        assertThat(estimate.getAheadCount()).isEqualTo(2);
+        assertThat(estimate.getBasis()).contains("cannot be estimated");
     }
 
     @Test

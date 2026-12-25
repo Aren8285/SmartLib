@@ -195,7 +195,18 @@ export default function MyLoansPage() {
                           <span className="text-danger">₹{loan.fine.amount} · {loan.fine.reason.replace(/_/g, ' ').toLowerCase()}</span>
                         )}
                         {loan.status === 'WAITLISTED' && loan.queuePosition != null && (
-                          <span className="text-muted">Queue position #{loan.queuePosition}</span>
+                          <div>
+                            <span className="text-muted">Queue position #{loan.queuePosition}</span>
+                            {loan.queueAhead != null && <span className="cell-detail"> · {loan.queueAhead} ahead</span>}
+                            {loan.estimatedWaitDays != null && (
+                              <div className="cell-detail">
+                                {loan.estimatedWaitDays === 0
+                                  ? 'Ready soon'
+                                  : `Est. wait ~${loan.estimatedWaitDays} day${loan.estimatedWaitDays === 1 ? '' : 's'}`}
+                                {loan.estimatedReadyAt ? ` · around ${formatDate(loan.estimatedReadyAt)}` : ''}
+                              </div>
+                            )}
+                          </div>
                         )}
                         {loan.status === 'ISSUED' && loan.renewalCount > 0 && (
                           <span className="cell-detail">Renewed {loan.renewalCount}/{loan.renewalLimit}</span>

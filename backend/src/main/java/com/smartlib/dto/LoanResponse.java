@@ -20,6 +20,11 @@ public class LoanResponse {
     private Instant returnDate;
     private Instant pickupDeadline;
     private Integer queuePosition;
+    /** Number of students ahead of this WAITLISTED loan in the FIFO queue. */
+    private Integer queueAhead;
+    /** Estimated wait in days (anonymous estimate, see WaitlistService). */
+    private Double estimatedWaitDays;
+    private Instant estimatedReadyAt;
     private Double accruedFine;
     private FineDto fine;
     private int renewalCount;

@@ -17,6 +17,8 @@ import java.time.Instant;
 @Document(collection = "notifications")
 @CompoundIndex(name = "notification_user_read_created_idx",
         def = "{'userId': 1, 'read': 1, 'createdAt': -1}")
+@CompoundIndex(name = "notification_user_type_resource_idx",
+        def = "{'userId': 1, 'type': 1, 'relatedResourceId': 1}")
 public class Notification {
 
     @Id

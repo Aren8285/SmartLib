@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
@@ -17,6 +18,8 @@ import java.time.Instant;
 @Document(collection = "waitlist")
 @CompoundIndex(name = "waitlist_book_status_joined_idx",
         def = "{'bookId': 1, 'status': 1, 'joinedAt': 1}")
+@CompoundIndex(name = "waitlist_student_book_status_idx",
+        def = "{'studentId': 1, 'bookId': 1, 'status': 1}")
 public class WaitlistEntry {
 
     @Id
@@ -24,6 +27,7 @@ public class WaitlistEntry {
 
     private String bookId;
     private String studentId;
+    @Indexed
     private String loanId;
 
     private Instant joinedAt;

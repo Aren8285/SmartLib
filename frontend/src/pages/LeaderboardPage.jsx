@@ -3,12 +3,14 @@ import { Crown, Medal, Star, Trophy } from '../components/icons';
 import { getLeaderboard } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { Alert, Button, EmptyState, PageHeader, SkeletonTable, Table } from '../components/ui';
+import RewardStoreModal from '../components/RewardStoreModal';
 
 export default function LeaderboardPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [storeOpen, setStoreOpen] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -36,6 +38,9 @@ export default function LeaderboardPage() {
         eyebrow="Reading community"
         title="Leaderboard"
         subtitle="Top readers this term by points earned from on-time returns and approved reflections."
+        actions={user?.role === 'STUDENT' ? (
+          <Button icon={Star} onClick={() => setStoreOpen(true)}>Redeem points</Button>
+        ) : null}
       />
 
       {me && !inTop && (
@@ -45,7 +50,7 @@ export default function LeaderboardPage() {
             <strong>Your current rank: #{me.rank}</strong>
             <div className="cell-detail">Keep returning on time and submitting reflections to climb.</div>
           </div>
-          <span className="badge badge--accent"><Star size={12} /> {me.points} points</span>
+          <span className="badge badge--accent"><Star size={12} aria-hidden="true" /> {me.points} points</span>
         </div>
       )}
 
@@ -75,6 +80,14 @@ export default function LeaderboardPage() {
       )}
 
       <p className="cell-detail">Only names and points are shown. Emails and account details stay private.</p>
+
+      {user?.role === 'STUDENT' && (
+        <RewardStoreModal
+          open={storeOpen}
+          onClose={() => setStoreOpen(false)}
+          onRedeemed={() => { load(); refreshUser(); }}
+        />
+      )}
     </div>
   );
 }

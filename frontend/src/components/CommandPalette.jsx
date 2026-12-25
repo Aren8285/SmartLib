@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight, BarChart3, BookMarked, BookOpen, ClipboardList, Compass, LayoutDashboard,
-  Library, ListOrdered, Loader2, Map, PenLine, Search, Star, Users, Wallet,
+  Library, ListOrdered, Loader2, Map, PenLine, Search, ShieldCheck, Star, Users, Wallet,
 } from './icons';
 import { getAllUsers, getBooks } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -26,7 +26,8 @@ const NAVIGATION = {
     { label: 'Reports', to: '/librarian/reports', icon: BarChart3, hint: 'Circulation, fines and inventory' },
     { label: 'Reflections', to: '/librarian/reflections', icon: PenLine, hint: 'Review student reflections' },
     { label: 'Fines', to: '/librarian/fines', icon: Wallet, hint: 'Collect outstanding fines' },
-    { label: 'Waitlists', to: '/librarian/waitlists', icon: ListOrdered, hint: 'Inspect FIFO queues' },
+    { label: 'Waitlists', to: '/librarian/waitlists', icon: ListOrdered, hint: 'Inspect and filter FIFO queues' },
+    { label: 'System health', to: '/librarian/health', icon: ShieldCheck, hint: 'Database, jobs, indexes and algorithms' },
     { label: 'Users', to: '/librarian/users', icon: Users, hint: 'Students and staff accounts' },
     { label: 'Map', to: '/map', icon: Compass, hint: 'Open the reading room plan' },
   ],
